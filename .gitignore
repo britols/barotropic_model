@@ -1,3 +1,6 @@
-*.pyc
-.ipynb_checkpoints*
-src/bm3.egg-info/
+.venv
+.pytest_cache
+tests
+CASE/test
+REFACTOR_PLAN.md
+AGENTS.md

@@ -1,0 +1,49 @@
+! Equations 12 and 13. First 100 days are spin-up.
+&run
+    steps = 9360
+    timestep_s = 1200
+    output_every_steps = 72
+    seed = 0
+    robert_filter = 0.02
+/
+&grid
+    truncation = 42
+    radius_m = 6371000.0
+    rotation_rate_s = 7.29e-5
+/
+&background
+    name = 'solid'
+    speed_m_s = 12.0
+/
+&vorticity
+    retain_eddy_eddy_terms = .false.
+    friction_days = 2.0
+/
+&advection_diffusion
+    background_flow_advects_theta = .false.
+    relaxation_days = 8.0
+/
+&diffusion
+    laplacian_power = 4
+    truncation_efolding_days = 0.1
+/
+&theta_equilibrium
+    name = 'sin2'
+    theta_equator_k = 300.0
+    delta_theta_k = 45.0
+/
+&forcing
+    name = 'linz'
+    amplitude_s2 = 8.0e-10
+    zonal_wavenumber = 6
+    latitude_deg = 40.0
+    width_deg = 10.0
+/
+&topography
+    enabled = .false.
+    elevation_file = 'INPUT/terrain/etopo2022_surface_0.25deg.nc'
+    layer_depth_m = 8000.0
+    smoothing = 0.1
+    land_only = .true.
+    ramp_days = 0.0
+/

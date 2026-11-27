@@ -1,147 +1,118 @@
-# bm3_forced_barotropic README
 
-## 1. Introduction
-The purpose of this project is to create an atmosphere toy model to solve the forced barotropic vorticity equations and apply this model within the context of ensemble forecasts. It has several different settings which can be modified, such as using linear or nonlinear dynamics, different forcing scenarios, the number of ensemble members, the initial conditions, and the temperature field. One of the mains goals of this project is to explore how different forcing scenarios or ensemble initialisations can lead to bimodality in ensemble forecasts.
-<br>
-<br>
-The package can be used by cloning the repo, navigating the the root directory and then running ``pip install -e .`` to access and modify in place. I recommend starting with `examples/singlemodel.ipynb` to get an idea of how the model is run. See `/images/overview_wtraj.gif` for a nice example run produced directly from this jupyter notebook.
+Code used for the EAS 6520 term project on Fall 2026. The project explores how mid-latitude temperature skewness can be shaped by the advection of temperature by eddies. The forced barotropic model is similar to [Linz et al. (2018)](https://doi.org/10.1029/2018GL079324). The original code for the model is forked from [bm3_forced_barotropic](https://github.com/cdb227/bm3_forced_barotropic)
 
-## 2. Model Dynamics
-To spatially solve for vorticity, we're using spherical harmonics through the **spharm** Python package. One disadvantage of spectral methods is the presence of Gibbs osciallations, which are apparent in the case of rapidly changing vorticity fields. The integration scheme is RK4.
+# Barotropic model and air parcel tracker
 
-The linearized, forced barotropic vorticity equation we are solving for can be written as follows:
-<br>
-$$\frac{\partial\zeta '}{\partial t}= - \bar{u}\frac{\partial\zeta '}{\partial x} - v'\gamma - r_s\zeta' + F $$
-<br>
-(derivation below)
-<br>
+Note: For a more comprehensive derivation of the model equations, see: `model-equations.md`
 
-In the case of eddy stirring, similar to Vallis et al. (2003) we will represent red eddy forcing with an Ornstein‐Uhlenbeck stochastic process which takes the form
-<br>
+The model solves the non-divergent, incompressible, two-dimensional barotropic vorticity equation which includes a dissipation term (D) and a prescribed forcing term (F):
+$$
+\frac{d (\zeta+f)}{d t} = D + F
+\tag{1}
+$$
 
-$$ F_{mn}^{t} = Q^{t} ( 1 - e^{-2dt/\tau} )^{1/2} + e^{-dt/\tau}F_{mn}^{t-1} $$
-<br>
+Air parcels are transported using an advection-diffusion equation, whereby potential temperature ($\theta$) is relaxed toward an equilibrium state ($\theta_{eq}$) at time scale ($\tau$):
 
-Where $n$ represents the total spectral wavenumber and $m$ the zonal spectral wavenumber. $\tilde{Q}^t$ is a complex number of the form 
-<br>
-$$\tilde{Q}^t = a^t+ b^t i$$ 
-<br>
-where $a$ and $b$ are drawn from $\mathcal{N}(\mu=0,\sigma=A)$, $A$ representing the stirring amplitude. $\tau$ is the decorrelation time of the stirring. Only total wavenumbers $8\le n \le 12$ are stirred. 
+$$
+\frac{d\theta}{dt} = -\frac{\theta - \theta_{eq}}{\tau}
+\tag{2}
+$$
 
-A latitude mask of  $\exp{ \left[ - \left( \frac{( |\phi| - \phi_o)}{\Delta\phi} \right)^2 \right]}$ is applied to represent stirring originating from the midlatitudes ($\Delta\phi=10^\circ$ and $\phi_o=40^\circ$).
+The model is integrated numerically in the sphere using a spectral transform method. Each field is defined as a sum of spherical harmonics ($Y_n^m$), where m is the harmonic zonal wavenumber and n is the total wavenumber. Harmonics are truncated at wavenumber N. Any harmonic with wavelength smaller than 2$\pi$a/N is not resolved by the model (for example, for N=42, 2$\pi$a/N = 950 km). The relation of m, n and N is m$\le$n$\le$N.
 
-A decorrelation timescale for stirring of $\tau=7$ days is used with a frictional timescale of $1/r_s = 7$ days. This is a good representation for baroclinic eddies.
+Using the model default parameters, the variables are decomposed in a mean background flow that is time invariant (U, V, Z) and a perturbation (u', v', $\zeta '$):
 
+$$
+\begin{aligned}
+u &= U + u', & U &= u_a \cos\phi, \\
+v &= V + v', & V &= 0, \\
+\zeta &= Z + \zeta', & Z &= -\frac{1}{a\cos\phi} \frac{d(U\cos\phi)}{d\phi}.
+\end{aligned}
+$$
 
-#### 2.1 Advection-Diffusion Model
-The advection diffusion model used is as follows:
+The vorticity equation is linearized (eddy-eddy terms are dropped) and the advection-diffusion contains only the perturbed wind field, both of which can be reverted by changing model parameters. The two equations used in the model in spherical coordinates are:
 
-$$\frac{\partial\theta}{\partial t} = -\mathbf{v}\cdot\nabla\theta - \frac{\theta - \theta_{eq}}{\tau_t} - \kappa\nabla^8\theta$$
+$$
+\frac{\partial \zeta '}{\partial t} + \frac{u_a}{a} \frac{\partial \zeta '}{\partial \lambda}  + v' \left( \frac{1}{a} \frac{d Z }{d\phi} + \beta \right)  = -r \zeta ' + F - \kappa\nabla^8\zeta'
+\tag{3}
+$$
 
-where $\mathbf{v}$ is determined by the solved vorticity equation, $\kappa$ is the hyper-diffusion coefficient (0.1 day damping) and $\tau_t$ is the thermal relaxation timescale (8 days). 
+$$
+\frac{\partial \theta'}{\partial t} + \frac{u'}{a\cos\phi}\frac{\partial \theta'}{\partial \lambda} + \frac{v'}{a}\frac{\partial \theta'}{\partial \phi} + \frac{v'}{a}\frac{d\theta_{eq}}{d\phi} = -\frac{\theta'}{\tau} - \kappa\nabla^8\theta'
+\tag{4}
+$$
 
-The equilibrium temperature is set to be:
-$\theta_{eq} = \theta_0 - \Delta\theta\sin^2\phi$
+The test run uses the following parameters:
 
-With $\theta_0 = 300$ K and $\Delta\theta=45$ K. 
+| Parameter | Symbol | Value |
+| --- | --- | --- |
+| Spectral truncation | $N$ | 42 |
+| Time step | | 1200 s |
+| Background wind | $u_a$ | 12 m s$^{-1}$ |
+| Frictional time scale | $1/r$ | 2 days |
+| Hyperdiffusion | $\kappa\nabla^8$ | E-folding time of 0.1 day at $n = N$ |
+| Stirring amplitude | $A$ | $8 \times 10^{-10}$ s$^{-2}$ |
+| Stirring zonal wavenumber | $k$ | 6 |
+| Stirring latitude | $\phi_0$ | $40^\circ$ |
+| Stirring width | $d\phi$ | $10^\circ$ |
+| Thermal relaxation time scale | $\tau$ | 8 days |
+| Equatorial temperature | $\theta_0$ | 300 K |
+| Equator-to-pole temperature difference | $\Delta\theta$ | 45 K |
 
+The stirring parameters are used in the forced term; the same used by Linz et al. (2018):
 
-#### 2.2 Example Run
+$$
+F = A \exp \left[-\left(\frac{|\phi| - \phi_0}{d\phi}\right)^2\right] Re[W(t) \exp(i k \lambda)]
+\tag{5}
+$$
 
-<p align="center">
-  <img src="https://github.com/cdb227/bm3_forced_barotropic/blob/main/images/overview_wtraj.gif" alt="animated" />
-</p>
-<p align="center">
-  <em>An example 4-week integration of the model. Winds stir the temperature field. The left panel depicts winds relative to the zonal mean and the right panel are the total winds. The complex forcing term ensures that individual wave numbers are phase shifted relative to one another, removing zonally-dependent mixing over time. Several randomly placed parcels are included and traced (red dots/ lines). </em>
-</p>
+When topography is turned on, vorticity in Eq. 1 becomes:
 
-#### Ensemble Run
+$$
+q = \zeta + f + \frac{f h}{H},
+\tag{6}
+$$
 
-In the context of ensemble forecasts, we can run multiples of these models in unison, with perturbations applied to the IC or forcing. Ultimately, we would like to see spread develop from the start of the forecast and then saturate, representing an approach to climatology. 
+where $h(\phi,\lambda)$ is the height of the orography under a layer of mean depth $H$, with $h \ll H$. The new term represents a column of air that moves up a slope, is squashed and gains anticyclonic vorticity, or moves down a slope, is stretched and gains cyclonic vorticity.
 
-For this model, ensemble members share a common forcing $F$ at the time of initialization (i.e., $F^{t=0}$ is identical among ensemble members) but $F$ then develops independently over time for each member. This represents the predictable forcing eventually breaking down with the existence of unpredictable forcings (baroclinicity). The timescale of this process is proportional to the decorrelation timescale of $F$.
+The test run uses for the layer depth H = 8 km.
 
+## Installing
 
-<p align="center">
- <img src="https://github.com/cdb227/bm3_forced_barotropic/blob/main/images/espread.gif" alt="animated" />
-</p>
-<p align="center">
-  <em>
-  A 10-member ensemble run, integrated from t=(0,T), where no IC perturbations are applied, but ensemble forcings decorrelate over time. The point in the domain with the largest variance at time = T is chosen and ensemble members are tracked to their origin location (as seen at t=0). Lines change color based on the temperature value of the ensemble member at time = t. Dashed contours depict the equilibrium temperature structure.
-  </em>
-</p>
+Install `uv` and a Fortran compiler such as `gfortran` to build `pyspharm`. On macOS with Homebrew, `brew install uv gcc` provides both. From the repository root, create the project environment and install the locked dependencies with
 
-<!-- 
-<p align="center">
-  <img src="https://github.com/cdb227/bm3_forced_barotropic/blob/main/images/ensemble_sim.png"  />
-</p>
-<p align="center">
-  <em>
-  A 200-member ensemble run, where no IC perturbations are applied, but ensemble forcings decorrelate over time. A randomly selected point is used to show how ensemble spread develops over time (second row). The spread over all longitudes at that latitude is also shown (third row). Dashed lines indicate when the ensemble has formally approached the climatological spread. 
-  </em>
-</p> -->
+```sh
+uv sync --locked
+```
 
+## Running the test case
+```sh
+.venv/bin/python -m src.run_case input.nml.test
+```
 
+The case saves the initial fields and daily history in `CASE/test/test.nc`. The time coordinate is in seconds. Restarts are possible using `CASE/test/restart.npz`. To continue the same experiment for another 720 steps (10 days), run
 
-## 3. Code Documentation
+```sh
+.venv/bin/python -m src.run_case input.nml.test --resume 720
+```
+## Custom cases
 
-**Bugs and unwanted features:**<br>
+For a different experiment, copy the namelist to `input.nml.NEW_NAME` and edit it (Use `!` for comments).
 
-## 4. Future Improvements
-Implement some sort of boundary layer paramterization <br>
+- To keep the eddy-terms in the vorticity equation: in `&vorticity`, set `retain_eddy_eddy_terms` to  `.true.` 
 
-## 5. Derivations
+- To enable advection by the background flow: in `&advection_diffusion`,set `background_flow_advects_theta` to  `.true.` 
 
-#### Deriving Vorticity Equation
+## Forcing, theta profile, background wind, and topography
 
-Beginning with an unforced system, we can write the evolution of absolute vorticity as:
+- Forcings are stored on `INPUT/forcing`, check `linz.py` for reference. The simulation uses the forced defined in `&forcing`
 
-$$\frac{D(F+\zeta)}{Dt} = 0 $$
+- `\theta_{eq}` profiles are stored on `INPUT/profiles`, check `sin2.py` for reference. The simulation uses the forced defined in `&theta_equilibrium`
 
-which expands to
+- Some options for background wind field can be used in `&background`. Available (`name`: `parameters`):       
+    - `solid`: `speed_m_s`, 
+    - `rest`, 
+    - `held85`: `a`, `b`, `c`, or 
+    - `gaussian`: `amplitude`, `center_lat`, `stdev_lat` (latitudes and widths in degrees)
 
-$$\frac{\partial\zeta}{\partial t} + u\frac{\partial\zeta}{\partial x} + \cancel{ u\frac{\partial f}{\partial x} } + v \frac{\partial\zeta}{\partial y} + v\frac{\partial f}{\partial y}=0$$
-
-where the second term cancels since the zonal gradient of $f$ is zero. <br>
-Defining $\beta= \frac{\partial f}{\partial y}$ and linearizing about zonal mean flow results in
-
-$$\frac{\partial\zeta '}{\partial t} + \bar{u}\frac{\partial\zeta '}{\partial x} + v' (\frac{\partial \bar\zeta}{\partial y} + \beta)=0$$
-which, since, 
-$$\bar\zeta = \cancel{ \frac{\partial \bar v}{\partial x}} - \frac{\partial \bar u}{\partial y}$$
-(zonal gradient of zonal average is zero)<br>
-can expanded and simplified as follows:
-$$\frac{\partial\zeta '}{\partial t} + \bar{u}\frac{\partial\zeta '}{\partial x} + v'(\beta -\frac{\partial^2 \bar u}{\partial y^2}) = 0 $$
-$$\frac{\partial\zeta '}{\partial t} + \bar{u}\frac{\partial\zeta '}{\partial x} + v'\gamma = 0 $$
-with $\gamma = (\beta -\frac{\partial^2 \bar u}{\partial y^2})$, the meriodinal gradient in absolute vorticity <br>
-
-This is the basis of the equation we are trying to solve. Rather than freely evolving, we now also add a forcing term $F_\zeta$ (orography, Rossby waves, etc. ) as well as a dissipation term $r_s\zeta'$, where $r_s$ represents the frictional dissipation rate. Rearranging to solve for the vorticity tendency gives:
-$$\frac{\partial\zeta '}{\partial t}= - \bar{u}\frac{\partial\zeta '}{\partial x} - v'\gamma + F_\zeta - r_s\zeta' $$
-
-<!-- #### Reproducing L18 climatology -->
-<!-- ![Figure 1b of Linz et al (2018), representing the climatology produced by their advection-diffusion model](images/L18_fig1b.PNG) -->
-
-<!-- ![An integration of our model](images/L18_singlerun.png) -->
-
-
-
-## 6. References
-
-Vallis, Geoffrey K., et al. "A mechanism and simple dynamical model of the North Atlantic Oscillation and annular modes." Journal of the atmospheric sciences 61.3 (2004): 264-280.
-
-Linz, Marianna, Gang Chen, and Zeyuan Hu. "Large‐scale atmospheric control on non‐Gaussian tails of midlatitude temperature distributions." Geophysical Research Letters 45.17 (2018): 9141-9149.
-
-Barnes, Elizabeth A., et al. "Effect of latitude on the persistence of eddy‐driven jets." Geophysical research letters 37.11 (2010).
-
-Held, Isaac M., et al. “Northern Winter Stationary Waves: Theory and Modeling.” Journal of Climate, vol. 15, no. 16, 2002, pp. 2125–2144. JSTOR, www.jstor.org/stable/26249392.
-
-
-
-
-
-
-
-
-
-
-
-
+-  `&topography` `.true.` uses the ETOPO 2022 surface elevation
