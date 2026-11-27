@@ -6,6 +6,7 @@ Code used for the EAS 6520 term project on Fall 2026. The project explores how m
 Note: For a more comprehensive derivation of the model equations, see: `model-equations.md`
 
 The model solves the non-divergent, incompressible, two-dimensional barotropic vorticity equation which includes a dissipation term (D) and a prescribed forcing term (F):
+
 $$
 \frac{d (\zeta+f)}{d t} = D + F
 \tag{1}
@@ -18,7 +19,7 @@ $$
 \tag{2}
 $$
 
-The model is integrated numerically in the sphere using a spectral transform method. Each field is defined as a sum of spherical harmonics ($Y_n^m$), where m is the harmonic zonal wavenumber and n is the total wavenumber. Harmonics are truncated at wavenumber N. Any harmonic with wavelength smaller than 2$\pi$a/N is not resolved by the model (for example, for N=42, 2$\pi$a/N = 950 km). The relation of m, n and N is m$\le$n$\le$N.
+The model is integrated numerically in the sphere using a spectral transform method. Each field is defined as a sum of spherical harmonics ($Y_n^m$), where m is the harmonic zonal wavenumber and n is the total wavenumber. Harmonics are truncated at wavenumber N. Any harmonic with wavelength smaller than $2\pi a/N$ is not resolved by the model (for example, for $N=42$, $2\pi a/N = 950\,\mathrm{km}$). The relation of m, n and N is $m \le n \le N$.
 
 Using the model default parameters, the variables are decomposed in a mean background flow that is time invariant (U, V, Z) and a perturbation (u', v', $\zeta '$):
 
@@ -48,10 +49,10 @@ The test run uses the following parameters:
 | --- | --- | --- |
 | Spectral truncation | $N$ | 42 |
 | Time step | | 1200 s |
-| Background wind | $u_a$ | 12 m s$^{-1}$ |
+| Background wind | $u_a$ | $12\,\mathrm{m\,s^{-1}}$ |
 | Frictional time scale | $1/r$ | 2 days |
 | Hyperdiffusion | $\kappa\nabla^8$ | E-folding time of 0.1 day at $n = N$ |
-| Stirring amplitude | $A$ | $8 \times 10^{-10}$ s$^{-2}$ |
+| Stirring amplitude | $A$ | $8 \times 10^{-10}\,\mathrm{s^{-2}}$ |
 | Stirring zonal wavenumber | $k$ | 6 |
 | Stirring latitude | $\phi_0$ | $40^\circ$ |
 | Stirring width | $d\phi$ | $10^\circ$ |
@@ -107,7 +108,7 @@ For a different experiment, copy the namelist to `input.nml.NEW_NAME` and edit i
 
 - Forcings are stored on `INPUT/forcing`, check `linz.py` for reference. The simulation uses the forced defined in `&forcing`
 
-- `\theta_{eq}` profiles are stored on `INPUT/profiles`, check `sin2.py` for reference. The simulation uses the forced defined in `&theta_equilibrium`
+- $\theta_{eq}$ profiles are stored on `INPUT/profiles`, check `sin2.py` for reference. The simulation uses the forced defined in `&theta_equilibrium`
 
 - Some options for background wind field can be used in `&background`. Available (`name`: `parameters`):       
     - `solid`: `speed_m_s`, 
